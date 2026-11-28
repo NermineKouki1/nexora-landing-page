@@ -1,6 +1,7 @@
 const namePattern = /^\p{L}[\p{L}\s'’-]*$/u;
 const tunisianPhonePattern = /^(?:\+216|00216)?[2-579]\d{7}$/;
 const emailPattern = /^[A-Z0-9_!#$%&'*+/=?^`{|}~-]+(?:\.[A-Z0-9_!#$%&'*+/=?^`{|}~-]+)*@(?:[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?\.)+[A-Z]{2,}$/i;
+const allowedSubjects = ["web", "mobile", "ia", "autre"];
 
 export function initForm() {
   const form = document.querySelector(".contact-form");
@@ -10,12 +11,14 @@ export function initForm() {
     nom: form.elements.namedItem("nom"),
     email: form.elements.namedItem("email"),
     telephone: form.elements.namedItem("telephone"),
+    sujet: form.elements.namedItem("sujet"),
     message: form.elements.namedItem("message"),
     consent: form.elements.namedItem("consent")
   };
   const counter = form.querySelector("#compteur-message");
   const success = form.querySelector(".form-success");
   const submitButton = form.querySelector('button[type="submit"]');
+  const submitLabel = submitButton ? submitButton.textContent : "";
   let submissionPending = false;
 
   form.noValidate = true;
@@ -33,6 +36,9 @@ export function initForm() {
     }
     if (fieldName === "telephone" && value && !tunisianPhonePattern.test(value)) {
       return "Saisissez un numéro tunisien valide de 8 chiffres, avec l'indicatif +216 ou 00216 facultatif.";
+    }
+    if (fieldName === "sujet" && !allowedSubjects.includes(value)) {
+      return "Veuillez sélectionner un sujet valide.";
     }
     if (fieldName === "message") {
       if (!value) return "Veuillez saisir votre message.";
@@ -58,6 +64,32 @@ export function initForm() {
     return !error;
   }
 
+  function clearFieldErrors() {
+    Object.entries(fields).forEach(([fieldName, field]) => {
+      if (!field) return;
+      field.removeAttribute("aria-invalid");
+      const errorElement = form.querySelector(`#erreur-${fieldName}`);
+      if (errorElement) errorElement.textContent = "";
+    });
+  }
+
+  function showFieldErrors(errors) {
+    Object.entries(errors).forEach(([fieldName, message]) => {
+      const field = fields[fieldName];
+      const errorElement = form.querySelector(`#erreur-${fieldName}`);
+      if (!field || !errorElement || typeof message !== "string") return;
+      field.setAttribute("aria-invalid", "true");
+      errorElement.textContent = message;
+    });
+  }
+
+  function showStatus(message, isError) {
+    if (!success) return;
+    success.textContent = message;
+    success.classList.toggle("is-error", isError);
+    success.hidden = false;
+  }
+
   Object.entries(fields).forEach(([fieldName, field]) => {
     if (!field) return;
     field.addEventListener("blur", () => validateField(fieldName, field));
@@ -66,7 +98,10 @@ export function initForm() {
       if (fieldName === "message" && counter) {
         counter.textContent = `${field.value.length} / 500`;
       }
-      if (success && !success.hidden) success.hidden = true;
+      if (success && !success.hidden) {
+        success.hidden = true;
+        success.classList.remove("is-error");
+      }
     });
     if (fieldName === "consent") {
       field.addEventListener("change", () => {
@@ -89,23 +124,53 @@ export function initForm() {
     }
 
     submissionPending = true;
-    if (submitButton) submitButton.disabled = true;
-    window.setTimeout(() => {
-      const name = fields.nom.value.trim();
-      if (success) {
-        success.textContent = `Merci ${name} ! Votre message a bien été envoyé. Nous vous répondrons sous 24 heures.`;
-        success.hidden = false;
-      }
-      form.reset();
-      Object.entries(fields).forEach(([fieldName, field]) => {
-        if (!field) return;
-        field.removeAttribute("aria-invalid");
-        const errorElement = form.querySelector(`#erreur-${fieldName}`);
-        if (errorElement) errorElement.textContent = "";
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = "Envoi en cours...";
+    }
+
+    fetch("api/contact.php", {
+      method: "POST",
+      body: new FormData(form)
+    })
+      .then(async (response) => {
+        let data;
+        try {
+          data = await response.json();
+        } catch {
+          throw new Error("Le serveur a renvoyé une réponse illisible.");
+        }
+
+        if (data.success === true) {
+          showStatus(data.message, false);
+          form.reset();
+          clearFieldErrors();
+          if (counter) counter.textContent = "0 / 500";
+          return;
+        }
+
+        if (data.errors && typeof data.errors === "object") {
+          clearFieldErrors();
+          showFieldErrors(data.errors);
+          const firstInvalidField = Object.keys(data.errors)
+            .map((fieldName) => fields[fieldName])
+            .find(Boolean);
+          if (firstInvalidField) firstInvalidField.focus();
+          showStatus(data.message || "Veuillez corriger les erreurs indiquées.", true);
+          return;
+        }
+
+        showStatus(data.message || "Votre message n'a pas pu être envoyé.", true);
+      })
+      .catch(() => {
+        showStatus("Le serveur est momentanément injoignable. Veuillez réessayer plus tard.", true);
+      })
+      .finally(() => {
+        submissionPending = false;
+        if (submitButton) {
+          submitButton.disabled = false;
+          submitButton.textContent = submitLabel;
+        }
       });
-      if (counter) counter.textContent = "0 / 500";
-      submissionPending = false;
-      if (submitButton) submitButton.disabled = false;
-    }, 600);
   });
 }
