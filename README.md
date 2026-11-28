@@ -33,7 +33,7 @@ Le formulaire, le suivi des clics et l'administration nécessitent PHP et MySQL 
 3. Ouvrir phpMyAdmin, puis importer `database.sql`.
 4. Visiter `http://localhost/<nom-du-dossier>/` et l'administration sur `http://localhost/<nom-du-dossier>/admin.php`.
 
-La connexion utilise les paramètres MySQL XAMPP par défaut (utilisateur `root`, mot de passe vide). Pour les notifications, `api/contact.php` appelle `mail()` ; le succès ou l'échec est consigné sans contenu personnel dans `api/mail.log`. XAMPP/Windows peut nécessiter une configuration SMTP dans `php.ini`. L'adresse de réception `contact@nexora.example` est un domaine réservé à la démonstration et doit être remplacée pour un usage réel.
+La connexion utilise les paramètres MySQL XAMPP par défaut (utilisateur `root`, mot de passe vide). Pour les notifications, `api/contact.php` appelle `mail()` ; le succès ou l'échec est consigné sans contenu personnel dans `api/mail.log`. Les adresses de destination et d'expédition sont définies dans `api/config.php`. La livraison effective dépend d'une configuration SMTP valide dans le `php.ini` utilisé par Apache sous XAMPP.
 
 `admin.php` ne comporte pas d'authentification : gardez cette page sur un environnement local/de démonstration et ne l'exposez pas publiquement sans ajouter un contrôle d'accès.
 

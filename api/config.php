@@ -41,7 +41,7 @@ function databaseConnection(): PDO
 }
 
 $mailConfig = [
-    'recipient' => 'contact@nexora.example',
-    'from' => 'no-reply@nexora.example',
+    'recipient' => 'nerminekouki11@gmail.com',
+    'from' => 'nerminekouki11@gmail.com',
     'subject_prefix' => '[Nexora] Nouveau message',
 ];
